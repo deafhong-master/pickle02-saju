@@ -988,7 +988,7 @@ function branchRelation(a, b) {
    ============================================================ */
 
 const EL_VAR = ['--wood', '--fire', '--earth', '--metal', '--water'];
-const RELATIONS = ['본인', '배우자', '자녀', '부모', '형제·자매', '가족', '기타'];
+const RELATIONS = ['본인', '배우자', '자녀', '부모', '형제·자매', '가족', '친구', '동료', '기타'];
 
 const DAY_MASTER = [
   { hanja: '甲', kr: '갑목', el: 0, tag: '곧게 자라는 큰 나무',
@@ -2623,15 +2623,16 @@ function viewCompat() {
   if (ids.length < 2) {
     return '<div class="emptybox"><div class="theme-mark theme-mark--sm">合</div>' +
       '<h3>두 사람을 나란히 놓고 봅니다</h3>' +
-      '<p>궁합은 일간이 서로를 살리는지, 오행이 비는 자리를 채워 주는지, 일지가 붙는지 부딪히는지를 함께 봅니다. 가족이나 연인의 사주를 한 명 더 넣으면 바로 볼 수 있습니다.</p>' +
+      '<p>궁합은 일간이 서로를 살리는지, 오행이 비는 자리를 채워 주는지, 일지가 붙는지 부딪히는지를 함께 봅니다. 가족이나 연인, 친구의 사주를 한 명 더 넣으면 바로 볼 수 있습니다.</p>' +
       '<div class="row" style="border-top:1px solid var(--line-2)"><div class="row__k">부부 · 연인</div><div class="row__v">일간의 합과 충, 오행 보완, 생활의 호흡과 갈등 관리</div></div>' +
       '<div class="row"><div class="row__k">부모 · 자녀</div><div class="row__v">기질의 조화, 아이에게 통하는 말, 강점을 살리는 양육</div></div>' +
+      '<div class="row"><div class="row__k">친구 · 지인</div><div class="row__v">대화의 호흡, 함께할 때의 역할, 오래 가는 거리감과 오행 보완</div></div>' +
       '<div class="row" style="border-bottom:0"><div class="row__k">가족 전체</div><div class="row__v">세 명 이상의 기운을 합쳐 우리 가족의 많고 적은 기운을 봅니다</div></div>' +
       '<div class="btn-row"><button class="btn btn--solid" data-act="new">+ 사주 추가</button></div></div>';
   }
   if (!S.pA || !store.profiles[S.pA]) S.pA = store.active;
   if (!S.pB || !store.profiles[S.pB] || S.pB === S.pA) S.pB = ids.find(i => i !== S.pA) || ids[0];
-  const subs = [['couple', '부부 · 연인'], ['parent', '부모 - 자녀'], ['family', '가족 전체']];
+  const subs = [['couple', '부부 · 연인'], ['parent', '부모 - 자녀'], ['friend', '친구 · 지인'], ['family', '가족 전체']];
   const nav = '<div class="subtabs">' + subs.map(s => '<button class="subtab" data-act="compat" data-v="' + s[0] + '" aria-pressed="' + (S.compat === s[0]) + '">' + s[1] + '</button>').join('') + '</div>';
   const opts = (sel) => ids.map(id => '<option value="' + id + '"' + (id === sel ? ' selected' : '') + '>' + esc(store.profiles[id].name) + ' (' + esc(store.profiles[id].rel || '가족') + ')</option>').join('');
   if (S.compat === 'family') {
@@ -3675,7 +3676,97 @@ function xFillPair(a, b) {
   }
   return out;
 }
-function xCompatHead(a, b, c, pa, pb) {
+/* ---------- 친구 · 지인 궁합 ---------- */
+const X_FRIEND_REL = {
+  천간합: '일간이 합을 이뤄 말하지 않아도 통하는 자리입니다. 처음 만나도 오래된 친구처럼 편하고, 부르면 바로 나오는 쪽입니다.',
+  상생: '일간이 서로를 살리는 흐름입니다. 한 사람이 지칠 때 다른 사람이 자연스럽게 분위기를 이어받습니다.',
+  상극: '일간이 서로를 누르는 자리입니다. 편하기만 하지는 않지만, 한 사람이 흐트러질 때 다른 사람이 중심을 잡아 줍니다.',
+  '같은 기운': '일간의 오행이 같아 결이 비슷합니다. 취향과 말투가 닮아 설명이 필요 없고, 같은 자리에서 오래 놀아도 질리지 않습니다.',
+  무관: '일간이 정면으로 부딪히지도 얽히지도 않습니다. 관계의 온도는 두 사람이 만나는 횟수가 정합니다.'
+};
+const X_FRIEND_ROLE = {
+  기획: { g: '인성', g2: '식상', what: '여행·모임의 순서와 준비물을 짜는 기획' },
+  추진: { g: '비겁', g2: '관성', what: '예약·연락·첫걸음을 떼는 추진' },
+  마무리: { g: '재성', g2: '관성', what: '정산과 뒷정리를 끝까지 챙기는 마무리' },
+  분위기: { g: '식상', g2: '재성', what: '대화와 웃음으로 판을 데우는 분위기' }
+};
+function xFriendCounts(ch) {
+  const ind = xTgCounts(ch), out = {};
+  for (const k in ind) out[k] = ind[k];
+  ['비겁', '식상', '재성', '관성', '인성'].forEach(function (g) { out[g] = ch.tgCount[g]; });
+  return out;
+}
+function xFriendScore(a, b, c) {
+  const gA = xFriendCounts(a), gB = xFriendCounts(b);
+  const ev = c.ev.slice();
+  let adj = 0;
+  const add = function (t, v) { ev.push([t, v]); adj += v; };
+  if (a.tgCount.비겁 >= 2 && b.tgCount.비겁 >= 2) add('비겁 ' + a.tgCount.비겁 + '·' + b.tgCount.비겁 + ' — 동지 기운이 겹치는 사이', 2);
+  if (a.tgCount.식상 >= 2 && b.tgCount.식상 >= 2) add('식상 ' + a.tgCount.식상 + '·' + b.tgCount.식상 + ' — 함께 만들고 노는 힘이 있는 사이', 2);
+  if (a.tgCount.관성 >= 2 && b.tgCount.관성 >= 2) add('관성 ' + a.tgCount.관성 + '·' + b.tgCount.관성 + ' — 약속과 시간을 서로 지키는 사이', 1);
+  if (gA.편관 >= 2 && gB.식상 + gB.상관 >= 2) add('편관·식상 — 한쪽의 지적에 다른 쪽이 말로 받아치는 자리', -3);
+  if (gB.편관 >= 2 && gA.식상 + gA.상관 >= 2) add('편관·식상 — 한쪽의 지적에 다른 쪽이 말로 받아치는 자리', -3);
+  const mRel = wBranchKind(a.pillars.month.b, b.pillars.month.b);
+  if (mRel.indexOf('육합') >= 0 || mRel.indexOf('반합') >= 0) add('월지 ' + mRel + ' — 직장·모임에서 엮이는 인연', 3);
+  else if (mRel.indexOf('충') >= 0) add('월지 충 — 사회 활동의 속도가 다른 사이', -3);
+  const score = Math.max(30, Math.min(97, Math.round(c.score + adj)));
+  return { score: score, sRel: c.sRel, bRel: c.bRel, ev: ev };
+}
+function xFriendType(a, b, c, fills) {
+  const dj = BRANCHES[a.pillars.day.b] + '·' + BRANCHES[b.pillars.day.b];
+  if (c.sRel === '천간합' && (c.bRel === '육합' || c.bRel === '삼합')) {
+    return { name: '한 몸처럼 움직이는 단짝', why: '일간 ' + STEMS[a.dayStem] + '·' + STEMS[b.dayStem] + ' 천간합에 일지 ' + dj + ' ' + c.bRel + '까지 겹칩니다. 말과 생활 리듬이 같은 방향으로 붙어, 따로 정하지 않아도 행동이 맞습니다.' };
+  }
+  if (c.bRel === '충' || c.bRel === '형') {
+    return { name: '부딪히며 크는 콤비', why: '일지 ' + dj + ' ' + c.bRel + ' — 같이 있으면 자극이 되지만 속도와 방식이 달라 잔소리가 오갑니다. 서로 다른 점을 놀이로 쓰면 오래 갑니다.' };
+  }
+  if (c.sRel === '상생' && fills.length) {
+    return { name: '서로 보완하는 파트너', why: '일간 상생에 오행 보완까지 있어, 한 사람이 비어 있는 ' + fills.map(function (f) { return EL_KR[f.el]; }).join('·') + ' 기운을 다른 사람이 채워 줍니다. 같이 있으면 생활이 조금씩 나아지는 사이입니다.' };
+  }
+  if (c.sRel === '같은 기운' || c.bRel === '같은 자리') {
+    return { name: '거울 같은 동지', why: '일간 ' + STEMS[a.dayStem] + '·' + STEMS[b.dayStem] + (c.bRel === '같은 자리' ? ', 일지까지 ' + dj + '로 같습니다.' : '로 오행이 같습니다.') + ' 취향이 겹쳐 편하지만, 같은 방향으로 치우칠 때 누가 멈출지가 숙제입니다.' };
+  }
+  if (c.sRel === '천간합' || c.bRel === '육합' || c.bRel === '삼합') {
+    return { name: '편안한 안식처', why: (c.sRel === '천간합' ? '일간 ' + STEMS[a.dayStem] + '·' + STEMS[b.dayStem] + ' 천간합' : '일지 ' + dj + ' ' + c.bRel) + '이라 함께 있는 것만으로 긴장이 풀립니다. 말수가 적어도 어색하지 않은 사이입니다.' };
+  }
+  if (c.sRel === '상극') {
+    return { name: '자극을 주는 콤비', why: '일간 ' + STEMS[a.dayStem] + '·' + STEMS[b.dayStem] + ' 상극 — 서로를 누르는 만큼 한 사람이 멈출 때 다른 사람이 밀어 줍니다. 다만 말의 온도가 다릅니다.' };
+  }
+  return { name: '느슨하게 오래 가는 사이', why: '일간·일지에 합도 충도 없어 서로 간섭하지 않습니다. 대신 만나는 주기를 스스로 정하지 않으면 관계가 자연스럽게 멀어집니다.' };
+}
+function xFriendRole(a, b, pa, pb, key) {
+  const rule = X_FRIEND_ROLE[key];
+  const gA = xFriendCounts(a), gB = xFriendCounts(b);
+  let g = rule.g, ca = gA[g], cb = gB[g];
+  if (ca === 0 && cb === 0) { g = rule.g2; ca = gA[g]; cb = gB[g]; }
+  if (ca === 0 && cb === 0) return rule.what + ' — 두 사람 모두 ' + rule.g + '·' + rule.g2 + '가 0글자라 정해진 사람이 없습니다. 그때그때 먼저 나서는 쪽이 맡으세요.';
+  const who = ca >= cb ? pa.name : pb.name, n = Math.max(ca, cb);
+  let out = '<b>' + esc(who) + '</b>' + xJosa(who, '이', '가') + ' ' + rule.what + ' — ' + g + ' ' + n + '글자';
+  if (ca === cb) out += '. 두 사람 모두 ' + g + ' ' + ca + '글자라 번갈아 맡아도 됩니다';
+  out += n >= 3 ? '. 이 역할이 가장 자연스러운 사람입니다.' : '. 이 역할을 맡으면 편한 사람입니다.';
+  return out;
+}
+function xFriendTalk(a, b, c, pa, pb) {
+  const gA = xFriendCounts(a), gB = xFriendCounts(b);
+  const why = [], clash = [];
+  if (c.sRel === '천간합') why.push('일간 ' + STEMS[a.dayStem] + '·' + STEMS[b.dayStem] + ' 천간합 — 농담과 진담의 경계가 같아 말이 잘 통합니다.');
+  else if (c.sRel === '상생') why.push('일간 상생 — 말을 꺼내는 쪽과 받아 주는 쪽이 자연스럽게 나뉩니다.');
+  else if (c.sRel === '같은 기운') why.push('일간 오행이 같아 같은 말도 같은 온도로 받아들입니다.');
+  if (a.tgCount.식상 >= 2 && b.tgCount.식상 >= 2) why.push('두 사람 모두 식상이 살아 있습니다(' + a.tgCount.식상 + '·' + b.tgCount.식상 + '글자) — 말과 웃음으로 시간이 빨리 갑니다.');
+  if (gA.인성 >= 2 || gB.인성 >= 2) why.push((gA.인성 >= 2 ? esc(pa.name) : esc(pb.name)) + '의 인성이 ' + Math.max(gA.인성, gB.인성) + '글자 — 상대의 말을 정리해 돌려주는 쪽입니다.');
+  if (c.bRel === '충') clash.push('일지 ' + BRANCHES[a.pillars.day.b] + '·' + BRANCHES[b.pillars.day.b] + ' 충 — 답장 속도와 약속 시간을 다르게 받아들입니다.');
+  if (gA.상관 >= 2) clash.push(esc(pa.name) + '의 상관 ' + gA.상관 + '글자 — 한마디가 오래 남는 말투입니다. 지적보다 요청으로 바꾸면 오해가 줄어듭니다.');
+  if (gB.상관 >= 2) clash.push(esc(pb.name) + '의 상관 ' + gB.상관 + '글자 — 한마디가 오래 남는 말투입니다. 지적보다 요청으로 바꾸면 오해가 줄어듭니다.');
+  if (gA.인성 >= 3 && gB.인성 >= 3) clash.push('둘 다 인성이 두터워 말이 결론으로 가지 않고 생각으로 오래 맴돕니다.');
+  const tipWho = gA.상관 >= 2 ? a : gB.상관 >= 2 ? b : (gA.식상 >= gB.식상 ? a : b);
+  return {
+    why: why.length ? why.join(' ') : '대화의 주제가 겹치지 않아도 각자의 이야기를 오래 들을 수 있는 조합입니다.',
+    clash: clash.length ? clash.join(' ') : '특별히 어긋나는 말투는 없습니다. 다만 서운함을 농담으로 넘기면 쌓입니다.',
+    pace: breath(a, b) + '. 메시지 답장의 속도도 이 결을 닮으니, 늦는 쪽을 재촉하지 않는 편이 좋습니다.',
+    habit: '중요한 이야기는 단체 대화방이 아니라 둘이 만나서 하세요. ' + EL_INFO[STEM_EL[tipWho.dayStem]].habit + ' 같은 걸 함께 하면 말이 부드러워집니다.'
+  };
+}
+function xCompatHead(a, b, c, pa, pb, mode) {
   const duo = '<div class="duo">' + [[pa, a], [pb, b]].map(function (x) {
     const p = x[0], ch = x[1];
     const gzs = [ch.pillars.year, ch.pillars.month, ch.pillars.day, ch.pillars.hour].filter(Boolean).map(gz).join(' ');
@@ -3687,8 +3778,10 @@ function xCompatHead(a, b, c, pa, pb) {
   const evChips = c.ev.map(function (e) {
     return '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:' + (e[1] > 0 ? 'var(--ink-2)' : 'var(--red)') + ';background:var(--card)">' + e[0] + '</span>';
   }).join('');
-  const head = duo + '<div class="gauge">' + gaugeSVG(c.score) + '<div><div class="gauge__n">' + c.score + '<small>점</small></div><div class="gauge__t">' +
-    (c.score >= 80 ? '결이 잘 맞는 조합' : c.score >= 62 ? '노력으로 채워지는 조합' : c.score >= 45 ? '다름을 이해해야 하는 조합' : '속도와 방식이 크게 다른 조합') + '</div></div></div>';
+  const lbl = mode === 'friend'
+    ? (c.score >= 80 ? '오래 같이 놀 수 있는 콤비' : c.score >= 62 ? '자주 보면 편해지는 사이' : c.score >= 45 ? '거리를 두면 오래 가는 사이' : '속도가 크게 다른 사이')
+    : (c.score >= 80 ? '결이 잘 맞는 조합' : c.score >= 62 ? '노력으로 채워지는 조합' : c.score >= 45 ? '다름을 이해해야 하는 조합' : '속도와 방식이 크게 다른 조합');
+  const head = duo + '<div class="gauge">' + gaugeSVG(c.score) + '<div><div class="gauge__n">' + c.score + '<small>점</small></div><div class="gauge__t">' + lbl + '</div></div></div>';
   return head + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">' + evChips + '</div>';
 }
 
@@ -3753,6 +3846,89 @@ function xCompatBody(a, b, mode) {
       xCard('家', '가정 내 역할 분담', '', rows3) +
       xCard('爭', '다툼 트리거 & 화해법', trig.length ? '주의' : '안정', rows4) +
       xCard('合', '함께하면 좋은 것', '', rows5) +
+      '</div>';
+  }
+
+  /* 친구 · 지인 : 두 사람을 같은 방식으로 봅니다 */
+  if (mode === 'friend') {
+    const gA = xFriendCounts(a), gB = xFriendCounts(b);
+    const cf = xFriendScore(a, b, c);
+    const ft = xFriendType(a, b, c, fills);
+    const talk = xFriendTalk(a, b, c, pa, pb);
+    const pos = cf.ev.filter(function (e) { return e[1] > 0; }).sort(function (x, y) { return y[1] - x[1]; });
+    const neg = cf.ev.filter(function (e) { return e[1] < 0; }).sort(function (x, y) { return x[1] - y[1]; });
+    const parts = [];
+    if (pos.length) parts.push(pos[0][0] + ' (+' + pos[0][1] + ')');
+    if (neg.length) parts.push(neg[0][0] + ' (' + neg[0][1] + ')');
+    const brText = c.bRel === '육합' ? '생활이 붙는 자리라 만나는 시간이 길어질수록 편해집니다.'
+      : c.bRel === '삼합' ? '같은 편이 되는 자리라 함께할 때 힘이 모입니다.'
+      : c.bRel === '같은 자리' ? '고민이 겹치는 자리라 설명이 짧아도 통합니다.'
+      : c.bRel === '충' ? '생활 리듬이 부딪히는 자리라 오래 붙어 있으면 피로해집니다.'
+      : c.bRel === '형' ? '가까울수록 예민하게 어긋나는 자리입니다.'
+      : c.bRel === '파' ? '작은 약속에서 틈이 벌어지는 자리입니다.'
+      : '일지가 서로 부딪히지도 붙지도 않아 거리를 스스로 정할 수 있습니다.';
+    const rows1 = [
+      ['점수', '<b>' + cf.score + '점</b> — ' + (parts.length ? parts.join(', ') + '이 가장 크게 작용했습니다.' : '크게 기울지 않은 조합입니다.')],
+      ['타입', '<b>' + ft.name + '</b> — ' + ft.why],
+      ['일간', '<b>' + dmA.kr + ' ↔ ' + dmB.kr + '</b> — ' + c.sRel + '. ' + (X_FRIEND_REL[c.sRel] || '')],
+      ['일지', '<b>' + BRANCHES[a.pillars.day.b] + ' · ' + BRANCHES[b.pillars.day.b] + '</b> — ' + (c.bRel || '합충 없음') + '. ' + brText],
+      ['기질', dmA.tag + ' / ' + dmB.tag + '. ' + esc(pa.name) + xJosa(pa.name, '은', '는') + ' ' + dmA.strength + ', ' + esc(pb.name) + xJosa(pb.name, '은', '는') + ' ' + dmB.strength + ' — 강점이 겹치지 않아 역할을 나누기 좋은 자리입니다.']
+    ];
+    const rows2 = [
+      ['통하는 이유', talk.why],
+      ['엇갈리는 지점', talk.clash],
+      ['말의 속도', talk.pace],
+      ['대화 습관', talk.habit]
+    ];
+    const biz = (a.tgCount.비겁 >= 2 && b.tgCount.비겁 >= 2)
+      ? '둘 다 비겁이 ' + a.tgCount.비겁 + '·' + b.tgCount.비겁 + '글자 — 동업은 지분과 역할을 문서로 먼저 정해야 합니다. 장부는 한 사람이 맡고 월 1회 공개하세요.'
+      : (a.tgCount.재성 + b.tgCount.재성 >= 3)
+        ? '재성이 ' + a.tgCount.재성 + '·' + b.tgCount.재성 + '글자로 실무 감각이 있어 함께 굴리는 일은 잘 맞습니다. 정산 주기를 2주로 짧게 두세요.'
+        : '동업보다 각자 하는 일을 맞물리게 하는 공동 프로젝트 쪽이 안전합니다. 돈이 오가는 일은 한 사람 이름으로 두세요.';
+    const rows3 = [
+      ['기획', xFriendRole(a, b, pa, pb, '기획')],
+      ['추진', xFriendRole(a, b, pa, pb, '추진')],
+      ['마무리', xFriendRole(a, b, pa, pb, '마무리')],
+      ['분위기', xFriendRole(a, b, pa, pb, '분위기')],
+      ['동업', biz]
+    ];
+    const trig = [];
+    if (c.bRel === '충') trig.push('일지 충 — 약속 시간과 연락 속도가 가장 큰 갈등 원인');
+    if (c.bRel === '형') trig.push('일지 형 — 사소한 서운함이 오래 남는 자리');
+    if (c.bRel === '파') trig.push('일지 파 — 말로만 정한 약속에서 틈이 벌어짐');
+    if (gA.상관 >= 2 || gB.상관 >= 2) trig.push('상관이 강한 쪽의 말이 먼저 나감');
+    if (gA.편관 >= 2 || gB.편관 >= 2) trig.push('편관이 강한 쪽이 기준으로 상대를 평가함');
+    if (a.tgCount.비겁 >= 2 && b.tgCount.비겁 >= 2) trig.push('비겁이 겹쳐 자존심과 돈 이야기에서 팽팽해짐');
+    const avoidWho = gA.상관 >= 2 ? pa.name : gB.상관 >= 2 ? pb.name : null;
+    const dist = c.bRel === '충' ? '같이 있는 시간은 반나절을 넘기지 마세요. 하루 이상 붙어 있으면 사소한 일로 부딪힙니다.'
+      : c.bRel === '형' ? '가까울수록 예민해집니다. 사생활을 묻지 않고 서로의 시간을 먼저 비워 두는 선이 필요합니다.'
+      : (c.bRel === '육합' || c.bRel === '삼합') ? '자주 봐도 피로하지 않습니다. 다만 생활까지 겹치면 편한 쪽이 모든 일을 떠맡기 쉬우니 한 가지는 나눠 맡으세요.'
+      : c.bRel === '파' ? '작은 약속이 어긋나기 쉽습니다. 만나기 전날 한 번 더 확인하는 습관이 관계를 지킵니다.'
+      : '한두 달에 몇 번, 짧게 만나는 느슨한 거리가 오히려 오래 갑니다.';
+    const rows4 = [
+      ['적정 거리', dist],
+      ['갈등 트리거', trig.length ? trig.join(' · ') : '큰 충돌 신호는 없습니다. 서운함을 쌓는 쪽이 더 위험합니다.'],
+      ['피할 말', avoidWho ? '<b>' + esc(avoidWho) + '</b>의 "너는 왜 항상 그래" — 단정하는 한마디가 이 사이에서 가장 오래 남습니다.' : '"그거 가지고 왜 그래" — 감정을 작게 만드는 말보다, 그 자리에서 하나만 짚어 주세요.'],
+      ['화해법', '다툰 날 결론을 내지 말고, 다음 날 먼저 안부를 묻는 쪽이 이깁니다. 이 조합은 ' + (c.bRel === '충' ? '자리를 바꾸거나 하루를 두면' : '시간이 지나면') + ' 대부분 풀립니다. ' + EL_INFO[BRANCH_EL[a.pillars.day.b]].habit + ' 같은 걸 함께 하면 말이 부드러워집니다.']
+    ];
+    const fillIn = [], fillOut = [];
+    fills.forEach(function (f) { if (f.from === 'b') fillIn.push(f.el); else fillOut.push(f.el); });
+    const zeroBoth = [0, 1, 2, 3, 4].filter(function (i) { return a.count[i] === 0 && b.count[i] === 0; });
+    const sA = sinsalHits(a), sB = sinsalHits(b);
+    const trip = (sA.역마 || sB.역마) ? '. 한쪽에 역마가 있어 짧은 여행이 특히 잘 맞습니다' : '';
+    const rows5 = [
+      ['받는 기운', fillIn.length ? '<b>' + esc(pb.name) + '</b>' + xJosa(pb.name, '이', '가') + ' ' + esc(pa.name) + '의 빈 ' + xEls(fillIn) + '를 채웁니다. ' + X_FILL[fillIn[0]] + ' 같은 걸 함께 하면 그 기운이 생활에 붙습니다.' : '<b>' + esc(pb.name) + '</b>의 오행으로 ' + esc(pa.name) + '의 빈자리를 정확히 메우지는 않습니다. 대신 ' + EL_INFO[STEM_EL[a.dayStem]].habit + ' 같은 걸 함께 해 보세요.'],
+      ['주는 기운', fillOut.length ? '<b>' + esc(pa.name) + '</b>' + xJosa(pa.name, '이', '가') + ' ' + esc(pb.name) + '의 빈 ' + xEls(fillOut) + '를 채웁니다. ' + X_FILL[fillOut[0]] + '을 함께 하면 서로의 빈자리가 줄어듭니다.' : '<b>' + esc(pa.name) + '</b> 쪽에서 ' + esc(pb.name) + '의 빈 오행을 메우는 자리는 없습니다. ' + EL_INFO[STEM_EL[b.dayStem]].habit + ' 같은 걸 권해 주세요.'],
+      ['함께할 것', EL_INFO[BRANCH_EL[a.pillars.day.b]].food.split('·')[0] + ' · ' + EL_INFO[BRANCH_EL[b.pillars.day.b]].food.split('·')[0] + ' 같은 음식, ' + EL_INFO[STEM_EL[a.dayStem]].dir.replace(/쪽/g, '') + '·' + EL_INFO[STEM_EL[b.dayStem]].dir.replace(/쪽/g, '') + ' 방향의 나들이' + trip + '.'],
+      ['주의', zeroBoth.length ? '두 사람 모두 ' + xEls(zeroBoth) + '가 비어 있어, 함께 있어도 그 기운은 채워지지 않습니다. 각자 따로 보충하세요.' : fills.length ? '오행이 서로 다른 자리를 덮어 한 사람이 비는 기운을 다른 사람이 갖고 있습니다. ' + elJudge(a, b) : '두 사람 모두 뚜렷하게 비는 오행은 없습니다. 오행보다 생활 리듬을 맞추는 쪽이 중요합니다. ' + elJudge(a, b)]
+    ];
+    return xCompatHead(a, b, cf, pa, pb, 'friend') +
+      '<div class="xgrid">' +
+      xCard('友', '관계 성격 · 우정 케미', ft.name, rows1) +
+      xCard('話', '대화 · 소통 호흡', c.sRel, rows2) +
+      xCard('業', '협업 · 역할 분담', '함께할 때', rows3) +
+      xCard('距', '오래 가는 거리감 · 갈등', trig.length ? '주의' : '안정', rows4) +
+      xCard('補', '서로에게 도움이 되는 오행', fills.length ? fills.map(function (f) { return EL_KR[f.el]; }).join('·') : '균형', rows5) +
       '</div>';
   }
 
