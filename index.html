@@ -3737,11 +3737,12 @@ function xFriendType(a, b, c, fills) {
 function xFriendRole(a, b, pa, pb, key) {
   const rule = X_FRIEND_ROLE[key];
   const gA = xFriendCounts(a), gB = xFriendCounts(b);
-  let g = rule.g, ca = gA[g], cb = gB[g];
-  if (ca === 0 && cb === 0) { g = rule.g2; ca = gA[g]; cb = gB[g]; }
+  let g = rule.g, ca = gA[g], cb = gB[g], alt = false;
+  if (ca === 0 && cb === 0) { g = rule.g2; ca = gA[g]; cb = gB[g]; alt = true; }
   if (ca === 0 && cb === 0) return rule.what + ' — 두 사람 모두 ' + rule.g + '·' + rule.g2 + '가 0글자라 정해진 사람이 없습니다. 그때그때 먼저 나서는 쪽이 맡으세요.';
   const who = ca >= cb ? pa.name : pb.name, n = Math.max(ca, cb);
   let out = '<b>' + esc(who) + '</b>' + xJosa(who, '이', '가') + ' ' + rule.what + ' — ' + g + ' ' + n + '글자';
+  if (alt) out += '(' + rule.g + '이 둘 다 얇아 ' + g + '로 대신 봄)';
   if (ca === cb) out += '. 두 사람 모두 ' + g + ' ' + ca + '글자라 번갈아 맡아도 됩니다';
   out += n >= 3 ? '. 이 역할이 가장 자연스러운 사람입니다.' : '. 이 역할을 맡으면 편한 사람입니다.';
   return out;
@@ -3868,7 +3869,7 @@ function xCompatBody(a, b, mode) {
       : c.bRel === '파' ? '작은 약속에서 틈이 벌어지는 자리입니다.'
       : '일지가 서로 부딪히지도 붙지도 않아 거리를 스스로 정할 수 있습니다.';
     const rows1 = [
-      ['점수', '<b>' + cf.score + '점</b> — ' + (parts.length ? parts.join(', ') + '이 가장 크게 작용했습니다.' : '크게 기울지 않은 조합입니다.')],
+      ['점수', '<b>' + cf.score + '점</b> — ' + (parts.length ? parts.join(', ') + ' 항목이 가장 크게 작용했습니다.' : '크게 기울지 않은 조합입니다.')],
       ['타입', '<b>' + ft.name + '</b> — ' + ft.why],
       ['일간', '<b>' + dmA.kr + ' ↔ ' + dmB.kr + '</b> — ' + c.sRel + '. ' + (X_FRIEND_REL[c.sRel] || '')],
       ['일지', '<b>' + BRANCHES[a.pillars.day.b] + ' · ' + BRANCHES[b.pillars.day.b] + '</b> — ' + (c.bRel || '합충 없음') + '. ' + brText],
@@ -3918,9 +3919,9 @@ function xCompatBody(a, b, mode) {
     const trip = (sA.역마 || sB.역마) ? '. 한쪽에 역마가 있어 짧은 여행이 특히 잘 맞습니다' : '';
     const rows5 = [
       ['받는 기운', fillIn.length ? '<b>' + esc(pb.name) + '</b>' + xJosa(pb.name, '이', '가') + ' ' + esc(pa.name) + '의 빈 ' + xEls(fillIn) + '를 채웁니다. ' + X_FILL[fillIn[0]] + ' 같은 걸 함께 하면 그 기운이 생활에 붙습니다.' : '<b>' + esc(pb.name) + '</b>의 오행으로 ' + esc(pa.name) + '의 빈자리를 정확히 메우지는 않습니다. 대신 ' + EL_INFO[STEM_EL[a.dayStem]].habit + ' 같은 걸 함께 해 보세요.'],
-      ['주는 기운', fillOut.length ? '<b>' + esc(pa.name) + '</b>' + xJosa(pa.name, '이', '가') + ' ' + esc(pb.name) + '의 빈 ' + xEls(fillOut) + '를 채웁니다. ' + X_FILL[fillOut[0]] + '을 함께 하면 서로의 빈자리가 줄어듭니다.' : '<b>' + esc(pa.name) + '</b> 쪽에서 ' + esc(pb.name) + '의 빈 오행을 메우는 자리는 없습니다. ' + EL_INFO[STEM_EL[b.dayStem]].habit + ' 같은 걸 권해 주세요.'],
+      ['주는 기운', fillOut.length ? '<b>' + esc(pa.name) + '</b>' + xJosa(pa.name, '이', '가') + ' ' + esc(pb.name) + '의 빈 ' + xEls(fillOut) + '를 채웁니다. ' + X_FILL[fillOut[0]] + ' 같은 걸 함께 하면 서로의 빈자리가 줄어듭니다.' : '<b>' + esc(pa.name) + '</b> 쪽에서 ' + esc(pb.name) + '의 빈 오행을 메우는 자리는 없습니다. ' + EL_INFO[STEM_EL[b.dayStem]].habit + ' 같은 걸 권해 주세요.'],
       ['함께할 것', EL_INFO[BRANCH_EL[a.pillars.day.b]].food.split('·')[0] + ' · ' + EL_INFO[BRANCH_EL[b.pillars.day.b]].food.split('·')[0] + ' 같은 음식, ' + EL_INFO[STEM_EL[a.dayStem]].dir.replace(/쪽/g, '') + '·' + EL_INFO[STEM_EL[b.dayStem]].dir.replace(/쪽/g, '') + ' 방향의 나들이' + trip + '.'],
-      ['주의', zeroBoth.length ? '두 사람 모두 ' + xEls(zeroBoth) + '가 비어 있어, 함께 있어도 그 기운은 채워지지 않습니다. 각자 따로 보충하세요.' : fills.length ? '오행이 서로 다른 자리를 덮어 한 사람이 비는 기운을 다른 사람이 갖고 있습니다. ' + elJudge(a, b) : '두 사람 모두 뚜렷하게 비는 오행은 없습니다. 오행보다 생활 리듬을 맞추는 쪽이 중요합니다. ' + elJudge(a, b)]
+      ['주의', zeroBoth.length ? '두 사람 모두 ' + xEls(zeroBoth) + ' 쪽이 비어 있어, 함께 있어도 그 기운은 채워지지 않습니다. 각자 따로 보충하세요.' : fills.length ? '오행이 서로 다른 자리를 덮어 한 사람이 비는 기운을 다른 사람이 갖고 있습니다. ' + elJudge(a, b) : '두 사람 모두 뚜렷하게 비는 오행은 없습니다. 오행보다 생활 리듬을 맞추는 쪽이 중요합니다. ' + elJudge(a, b)]
     ];
     return xCompatHead(a, b, cf, pa, pb, 'friend') +
       '<div class="xgrid">' +
